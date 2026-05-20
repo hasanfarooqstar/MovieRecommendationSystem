@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8 text-center">
+        <h1 class="mb-4">Find Movie Recommendations</h1>
+        <p class="text-muted mb-4">Search for a movie and get recommendations using 5 different methods.</p>
+
+        {% if error %}
+        <div class="alert alert-warning">{{ error }}</div>
+        {% endif %}
+
+        <form action="/recommend" method="get" id="searchForm" class="position-relative">
+            <div class="input-group mb-3">
+                <input type="text" class="form-control form-control-lg" id="searchInput"
+                       placeholder="Type a movie title..." autocomplete="off">
+                <input type="hidden" name="movie_id" id="movieIdInput">
+                <button class="btn btn-primary btn-lg" type="submit">Search</button>
+            </div>
+            <!-- dropdown for autocomplete suggestions -->
+            <div id="suggestions" class="list-group position-absolute w-100 text-start" style="z-index: 1000; top: 100%; margin-top: -1rem;"></div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const searchInput = document.getElementById('searchInput');
+    const suggestions = document.getElementById('suggestions');
+    const movieIdInput = document.getElementById('movieIdInput');
+
+    let debounceTimer;
+
+    searchInput.addEventListener('input', function() {
+        clearTimeout(debounceTimer);
+        const query = this.value.trim();
+
+        if (query.length < 2) {
+            suggestions.innerHTML = '';
+            return;
+        }
+
+        // wait a bit before sending request so we don't spam the server
+        debounceTimer = setTimeout(() => {
+            fetch('/autocomplete?q=' + encodeURIComponent(query))
+                .then(res => res.json())
+                .then(data => {
+                    suggestions.innerHTML = '';
+                    data.forEach(movie => {
+                        const item = document.createElement('a');
+                        item.href = '#';
+                        item.className = 'list-group-item list-group-item-action';
+                        item.textContent = movie.title;
+                        item.addEventListener('click', function(e) {
+                            e.preventDefault();
+                            searchInput.value = movie.title;
+                            movieIdInput.value = movie.movieId;
+                            suggestions.innerHTML = '';
+                        });
+                        suggestions.appendChild(item);
+                    });
+                });
+        }, 300);
+    });
+
+    // hide suggestions when clicking elsewhere
+    document.addEventListener('click', function(e) {
+        if (!searchInput.contains(e.target) && !suggestions.contains(e.target)) {
+            suggestions.innerHTML = '';
+        }
+    });
+</script>
+{% endblock %}

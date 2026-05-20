@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="mb-4">
+    <a href="/" class="btn btn-outline-secondary">&larr; Back to Search</a>
+</div>
+
+<!-- show which movie was selected -->
+<div class="card mb-4">
+    <div class="card-body">
+        <h3>{{ selected_movie['title'] }}</h3>
+        <span class="badge bg-secondary">{{ selected_movie['genres'] }}</span>
+    </div>
+</div>
+
+<!-- one section per recommendation method -->
+{% set methods = [
+    ('collaborative', 'Collaborative Filtering', 'Based on what similar users liked'),
+    ('genre', 'Genre-Based', 'Movies with similar genres'),
+    ('tag', 'Tag-Based', 'Movies with similar user tags'),
+    ('content', 'Content-Based (TF-IDF)', 'Using text similarity on movie features'),
+    ('hybrid', 'Hybrid', 'Combining multiple methods'),
+] %}
+
+{% for key, name, description in methods %}
+<div class="card mb-3">
+    <div class="card-header">
+        <h5 class="mb-0">{{ name }}</h5>
+        <small class="text-muted">{{ description }}</small>
+    </div>
+    <div class="card-body">
+        {% if recommendations[key] %}
+        <div class="row">
+            {% for movie in recommendations[key] %}
+            <div class="col-md-4 mb-2">
+                <div class="card h-100">
+                    <div class="card-body">
+                        <h6>{{ movie.title }}</h6>
+                        <small class="text-muted">{{ movie.genres }}</small>
+                        {% if movie.score is defined and movie.score is not none %}
+                        <br><span class="badge bg-info">Score: {{ "%.3f"|format(movie.score) }}</span>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p class="text-muted">Not implemented yet.</p>
+        {% endif %}
+    </div>
+</div>
+{% endfor %}
+{% endblock %}
