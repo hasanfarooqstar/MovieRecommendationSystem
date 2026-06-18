@@ -28,7 +28,7 @@ def _build_genre_matrix():
     _movie_ids = movies_df['movieId'].values
 
 
-def recommend_genre(movie_id, top_n=5):
+def recommend_genre(movie_id, top_n=20):
     """Find movies with the most similar genre profile using cosine similarity."""
 
     if _genre_matrix is None or _movie_ids is None:
@@ -65,6 +65,7 @@ def recommend_genre(movie_id, top_n=5):
 
         row = movie_info.iloc[0]
         results.append({
+            'movieId': int(_movie_ids[i]),
             'title': row['title'],
             'genres': row['genres'],
             'score': float(similarities[i]),

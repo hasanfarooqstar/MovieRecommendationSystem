@@ -1,25 +1,37 @@
 {% extends "base.html" %}
 
+{% block title %}Movie Recommender — Find Your Next Favorite Film{% endblock %}
+
 {% block content %}
-<div class="row justify-content-center">
-    <div class="col-md-8 text-center">
-        <h1 class="mb-4">Find Movie Recommendations</h1>
-        <p class="text-muted mb-4">Search for a movie and get recommendations using 5 different methods.</p>
+<div class="search-hero">
+    <h1>Discover Your Next<br>Favorite Movie</h1>
+    <p class="subtitle">Search for a movie and get recommendations using 5 different algorithms.</p>
 
-        {% if error %}
-        <div class="alert alert-warning">{{ error }}</div>
-        {% endif %}
+    {% if error %}
+    <div class="alert-custom" role="alert">{{ error }}</div>
+    {% endif %}
 
-        <form action="/recommend" method="get" id="searchForm" class="position-relative">
-            <div class="input-group mb-3">
-                <input type="text" class="form-control form-control-lg" id="searchInput"
-                       placeholder="Type a movie title..." autocomplete="off">
+    <div class="search-wrapper">
+        <form action="/recommend" method="get" id="searchForm" role="search">
+            <div class="search-box">
+                <span class="search-icon" aria-hidden="true">🔍</span>
+                <input type="text"
+                       class="search-input"
+                       id="searchInput"
+                       placeholder="Type a movie title..."
+                       autocomplete="off"
+                       aria-label="Search for a movie"
+                       aria-describedby="searchHelp">
                 <input type="hidden" name="movie_id" id="movieIdInput">
-                <button class="btn btn-primary btn-lg" type="submit">Search</button>
+                <button class="search-btn" type="submit" id="searchBtn">
+                    Get Recommendations
+                </button>
             </div>
-            <!-- dropdown for autocomplete suggestions -->
-            <div id="suggestions" class="list-group position-absolute w-100 text-start" style="z-index: 1000; top: 100%; margin-top: -1rem;"></div>
+            <span id="searchHelp" class="sr-only">Start typing to see movie suggestions</span>
         </form>
+
+        <!-- autocomplete dropdown -->
+        <div id="suggestions" class="suggestions-dropdown" style="display: none;" role="listbox" aria-label="Movie suggestions"></div>
     </div>
 </div>
 {% endblock %}
@@ -27,48 +39,127 @@
 {% block scripts %}
 <script>
     const searchInput = document.getElementById('searchInput');
-    const suggestions = document.getElementById('suggestions');
+    const suggestionsBox = document.getElementById('suggestions');
     const movieIdInput = document.getElementById('movieIdInput');
+    const searchForm = document.getElementById('searchForm');
+    const loadingOverlay = document.getElementById('loadingOverlay');
 
     let debounceTimer;
+    let activeIndex = -1;  // for keyboard navigation
+    let currentSuggestions = [];
 
-    searchInput.addEventListener('input', function() {
+    searchInput.addEventListener('input', function () {
         clearTimeout(debounceTimer);
         const query = this.value.trim();
+        activeIndex = -1;
 
         if (query.length < 2) {
-            suggestions.innerHTML = '';
+            hideSuggestions();
             return;
         }
 
-        // wait a bit before sending request so we don't spam the server
+        // wait a bit so we don't fire on every keystroke
         debounceTimer = setTimeout(() => {
             fetch('/autocomplete?q=' + encodeURIComponent(query))
                 .then(res => res.json())
                 .then(data => {
-                    suggestions.innerHTML = '';
-                    data.forEach(movie => {
-                        const item = document.createElement('a');
-                        item.href = '#';
-                        item.className = 'list-group-item list-group-item-action';
-                        item.textContent = movie.title;
-                        item.addEventListener('click', function(e) {
-                            e.preventDefault();
-                            searchInput.value = movie.title;
-                            movieIdInput.value = movie.movieId;
-                            suggestions.innerHTML = '';
-                        });
-                        suggestions.appendChild(item);
-                    });
+                    currentSuggestions = data;
+                    renderSuggestions(data);
                 });
-        }, 300);
+        }, 250);
     });
 
-    // hide suggestions when clicking elsewhere
-    document.addEventListener('click', function(e) {
-        if (!searchInput.contains(e.target) && !suggestions.contains(e.target)) {
-            suggestions.innerHTML = '';
+    function renderSuggestions(data) {
+        suggestionsBox.innerHTML = '';
+        if (data.length === 0) {
+            hideSuggestions();
+            return;
+        }
+
+        data.forEach((movie, index) => {
+            const item = document.createElement('div');
+            item.className = 'suggestion-item';
+            item.setAttribute('role', 'option');
+            item.setAttribute('data-index', index);
+            item.innerHTML = `
+                <span class="suggestion-title">${escapeHtml(movie.title)}</span>
+                <span class="suggestion-meta">
+                    ${movie.year ? `<span class="suggestion-year">${movie.year}</span>` : ''}
+                    <span>${escapeHtml((movie.genres || '').split('|').slice(0, 2).join(', '))}</span>
+                </span>
+            `;
+            item.addEventListener('click', () => selectMovie(movie));
+            item.addEventListener('mouseenter', () => {
+                activeIndex = index;
+                highlightSuggestion();
+            });
+            suggestionsBox.appendChild(item);
+        });
+
+        suggestionsBox.style.display = 'block';
+    }
+
+    function selectMovie(movie) {
+        searchInput.value = movie.title;
+        movieIdInput.value = movie.movieId;
+        hideSuggestions();
+    }
+
+    function hideSuggestions() {
+        suggestionsBox.style.display = 'none';
+        suggestionsBox.innerHTML = '';
+        activeIndex = -1;
+    }
+
+    function highlightSuggestion() {
+        const items = suggestionsBox.querySelectorAll('.suggestion-item');
+        items.forEach((item, i) => {
+            item.classList.toggle('active', i === activeIndex);
+        });
+    }
+
+    // keyboard navigation: up/down arrows and enter
+    searchInput.addEventListener('keydown', function (e) {
+        const items = suggestionsBox.querySelectorAll('.suggestion-item');
+        if (items.length === 0) return;
+
+        if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            activeIndex = Math.min(activeIndex + 1, items.length - 1);
+            highlightSuggestion();
+        } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            activeIndex = Math.max(activeIndex - 1, 0);
+            highlightSuggestion();
+        } else if (e.key === 'Enter' && activeIndex >= 0) {
+            e.preventDefault();
+            selectMovie(currentSuggestions[activeIndex]);
+        } else if (e.key === 'Escape') {
+            hideSuggestions();
         }
     });
+
+    // close suggestions when clicking outside
+    document.addEventListener('click', function (e) {
+        if (!searchInput.contains(e.target) && !suggestionsBox.contains(e.target)) {
+            hideSuggestions();
+        }
+    });
+
+    // show loading overlay when form submits
+    searchForm.addEventListener('submit', function (e) {
+        if (!movieIdInput.value) {
+            e.preventDefault();
+            searchInput.focus();
+            return;
+        }
+        loadingOverlay.classList.add('show');
+    });
+
+    function escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
 </script>
 {% endblock %}

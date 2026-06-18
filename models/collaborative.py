@@ -46,7 +46,7 @@ def _build_similarity():
     _index_to_movie = {i: mid for mid, i in movie_to_idx.items()}
 
 
-def recommend_collaborative(movie_id, top_n=5):
+def recommend_collaborative(movie_id, top_n=20):
     """Given a movie, find the top_n most similar movies based on
     how users rated them (item-item collaborative filtering)."""
 
@@ -81,6 +81,7 @@ def recommend_collaborative(movie_id, top_n=5):
 
         row = movie_info.iloc[0]
         results.append({
+            'movieId': int(candidate_id),
             'title': row['title'],
             'genres': row['genres'],
             'score': float(sim_scores[i]),

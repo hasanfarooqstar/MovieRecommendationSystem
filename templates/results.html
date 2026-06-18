@@ -1,54 +1,392 @@
 {% extends "base.html" %}
 
+{% block title %}Recommendations for {{ selected_movie.title }} — Movie Recommender{% endblock %}
+
 {% block content %}
-<div class="mb-4">
-    <a href="/" class="btn btn-outline-secondary">&larr; Back to Search</a>
-</div>
+<!-- back button -->
+<a href="/" class="back-btn" aria-label="Back to search">
+    ← Back to Search
+</a>
 
-<!-- show which movie was selected -->
-<div class="card mb-4">
-    <div class="card-body">
-        <h3>{{ selected_movie['title'] }}</h3>
-        <span class="badge bg-secondary">{{ selected_movie['genres'] }}</span>
-    </div>
-</div>
+<!-- ===== MOVIE HERO SECTION ===== -->
+<section class="movie-hero" aria-label="Selected movie details">
+    <div class="movie-hero-content">
+        <h1 class="movie-title" id="movieTitle">{{ selected_movie.title }}</h1>
+        {% if selected_movie.year %}
+        <div class="movie-year">{{ selected_movie.year }}</div>
+        {% endif %}
 
-<!-- one section per recommendation method -->
-{% set methods = [
-    ('collaborative', 'Collaborative Filtering', 'Based on what similar users liked'),
-    ('genre', 'Genre-Based', 'Movies with similar genres'),
-    ('tag', 'Tag-Based', 'Movies with similar user tags'),
-    ('content', 'Content-Based (TF-IDF)', 'Using text similarity on movie features'),
-    ('hybrid', 'Hybrid', 'Combining multiple methods'),
-] %}
-
-{% for key, name, description in methods %}
-<div class="card mb-3">
-    <div class="card-header">
-        <h5 class="mb-0">{{ name }}</h5>
-        <small class="text-muted">{{ description }}</small>
-    </div>
-    <div class="card-body">
-        {% if recommendations[key] %}
-        <div class="row">
-            {% for movie in recommendations[key] %}
-            <div class="col-md-4 mb-2">
-                <div class="card h-100">
-                    <div class="card-body">
-                        <h6>{{ movie.title }}</h6>
-                        <small class="text-muted">{{ movie.genres }}</small>
-                        {% if movie.score is defined and movie.score is not none %}
-                        <br><span class="badge bg-info">Score: {{ "%.3f"|format(movie.score) }}</span>
-                        {% endif %}
-                    </div>
-                </div>
-            </div>
+        <div class="genre-badges" aria-label="Movie genres">
+            {% for genre in selected_movie.genre_list %}
+            <span class="genre-badge">{{ genre }}</span>
             {% endfor %}
         </div>
-        {% else %}
-        <p class="text-muted">Not implemented yet.</p>
-        {% endif %}
+
+        <div class="hero-stats">
+            <div class="hero-stat">
+                <span class="hero-stat-value">{{ stats.total }}</span>
+                <span class="hero-stat-label">Total Recommendations</span>
+            </div>
+            <div class="hero-stat">
+                <span class="hero-stat-value">{{ stats.avg_score }}</span>
+                <span class="hero-stat-label">Avg Score</span>
+            </div>
+            <div class="hero-stat">
+                <span class="hero-stat-value">{{ stats.max_score }}</span>
+                <span class="hero-stat-label">Highest Score</span>
+            </div>
+            <div class="hero-stat">
+                <span class="hero-stat-value">5</span>
+                <span class="hero-stat-label">Methods Used</span>
+            </div>
+        </div>
     </div>
-</div>
-{% endfor %}
+</section>
+
+<!-- ===== STATISTICS DASHBOARD ===== -->
+<section aria-label="Recommendation statistics">
+    <h2 class="section-title"><span class="title-icon">📊</span> Analytics Overview</h2>
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div class="stat-icon">🎯</div>
+            <div class="stat-value">{{ stats.total }}</div>
+            <div class="stat-label">Total Results</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon">📈</div>
+            <div class="stat-value">{{ stats.avg_score }}</div>
+            <div class="stat-label">Average Score</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon">🏆</div>
+            <div class="stat-value">{{ stats.max_score }}</div>
+            <div class="stat-label">Highest Score</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon">📉</div>
+            <div class="stat-value">{{ stats.min_score }}</div>
+            <div class="stat-label">Lowest Score</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon">🎭</div>
+            <div class="stat-value">{{ stats.most_common_genre }}</div>
+            <div class="stat-label">Top Genre</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon">⚙️</div>
+            <div class="stat-value">5</div>
+            <div class="stat-label">Methods</div>
+        </div>
+    </div>
+</section>
+
+<!-- ===== RECOMMENDATION TABS ===== -->
+<section aria-label="Recommendations">
+    <h2 class="section-title"><span class="title-icon">🎬</span> Recommendations</h2>
+
+    <!-- tabs -->
+    <div class="tabs-container" role="tablist" aria-label="Recommendation methods">
+        <div class="tabs-bar">
+            <button class="tab-btn" data-method="all" role="tab" aria-selected="false">
+                All <span class="tab-count" id="countAll">0</span>
+            </button>
+            <button class="tab-btn active" data-method="hybrid" role="tab" aria-selected="true">
+                Hybrid <span class="tab-count" id="countHybrid">0</span>
+            </button>
+            <button class="tab-btn" data-method="collaborative" role="tab" aria-selected="false">
+                Collaborative <span class="tab-count" id="countCollaborative">0</span>
+            </button>
+            <button class="tab-btn" data-method="genre" role="tab" aria-selected="false">
+                Genre-Based <span class="tab-count" id="countGenre">0</span>
+            </button>
+            <button class="tab-btn" data-method="tag" role="tab" aria-selected="false">
+                Tag-Based <span class="tab-count" id="countTag">0</span>
+            </button>
+            <button class="tab-btn" data-method="content" role="tab" aria-selected="false">
+                Content-Based <span class="tab-count" id="countContent">0</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- filters -->
+    <div class="filter-bar" aria-label="Filter recommendations">
+        <div class="filter-group">
+            <label class="filter-label" for="filterGenre">Genre</label>
+            <select class="filter-select" id="filterGenre">
+                <option value="">All Genres</option>
+                {% for genre in all_genres %}
+                <option value="{{ genre }}">{{ genre }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="filter-group">
+            <label class="filter-label" for="filterMinScore">Min Score</label>
+            <input type="number" class="filter-input" id="filterMinScore"
+                   min="0" max="1" step="0.05" value="0" placeholder="0.00">
+        </div>
+        <div class="filter-group">
+            <label class="filter-label" for="filterSort">Sort By</label>
+            <select class="filter-select" id="filterSort">
+                <option value="score_desc">Highest Score</option>
+                <option value="score_asc">Lowest Score</option>
+                <option value="title_asc">Movie Title (A-Z)</option>
+                <option value="title_desc">Movie Title (Z-A)</option>
+                <option value="year_desc">Newest First</option>
+                <option value="year_asc">Oldest First</option>
+            </select>
+        </div>
+        <div class="filter-group">
+            <label class="filter-label" for="filterCount">Show</label>
+            <select class="filter-select" id="filterCount">
+                <option value="5">5 Results</option>
+                <option value="10" selected>10 Results</option>
+                <option value="20">20 Results</option>
+                <option value="all">All Results</option>
+            </select>
+        </div>
+    </div>
+
+    <!-- results info -->
+    <div class="results-info">
+        <span id="resultsLabel">Showing <span class="results-count" id="resultsCount">0</span> results</span>
+    </div>
+
+    <!-- recommendation cards grid (rendered by JS) -->
+    <div class="rec-grid" id="recGrid" role="list" aria-label="Recommendation results">
+        <!-- cards inserted here by JavaScript -->
+    </div>
+
+    <!-- empty state -->
+    <div class="empty-state" id="emptyState" style="display: none;">
+        <div class="empty-icon">🔍</div>
+        <h3>No Recommendations Found</h3>
+        <p>Try adjusting your filters or switching to a different recommendation method.</p>
+    </div>
+</section>
+
+<!-- ===== COMPARISON TABLE ===== -->
+<section class="comparison-section" aria-label="Method comparison">
+    <h2 class="section-title"><span class="title-icon">📋</span> Compare Methods</h2>
+    <div class="comparison-table-wrapper">
+        <table class="comparison-table" id="comparisonTable">
+            <thead>
+                <tr>
+                    <th>Movie</th>
+                    <th>Collaborative</th>
+                    <th>Genre</th>
+                    <th>Tag</th>
+                    <th>Content</th>
+                    <th>Hybrid</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in comparison %}
+                <tr>
+                    <td>
+                        <strong>{{ row.title }}</strong>
+                        {% if row.year %}<br><small style="color: var(--text-muted);">{{ row.year }}</small>{% endif %}
+                    </td>
+                    {% for method in ['collaborative', 'genre', 'tag', 'content', 'hybrid'] %}
+                    <td>
+                        {% if method in row.scores %}
+                        <span class="comparison-score has-score">{{ "%.4f"|format(row.scores[method]) }}</span>
+                        {% else %}
+                        <span class="comparison-score no-score">—</span>
+                        {% endif %}
+                    </td>
+                    {% endfor %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<footer class="page-footer">
+    Movie Recommendation System — University Project
+</footer>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // ── inject all recommendation data from the server into JS ──
+    const allRecommendations = {{ recommendations | tojson }};
+
+    // method display names and their keys
+    const METHOD_NAMES = {
+        'collaborative': 'Collaborative',
+        'genre': 'Genre-Based',
+        'tag': 'Tag-Based',
+        'content': 'Content-Based',
+        'hybrid': 'Hybrid',
+    };
+
+    // state
+    let currentTab = 'hybrid';
+
+    // ── DOM refs ──
+    const recGrid = document.getElementById('recGrid');
+    const emptyState = document.getElementById('emptyState');
+    const resultsCount = document.getElementById('resultsCount');
+    const filterGenre = document.getElementById('filterGenre');
+    const filterMinScore = document.getElementById('filterMinScore');
+    const filterSort = document.getElementById('filterSort');
+    const filterCount = document.getElementById('filterCount');
+
+    // ── set tab counts ──
+    function updateTabCounts() {
+        let totalAll = 0;
+        for (const [method, recs] of Object.entries(allRecommendations)) {
+            const count = recs.length;
+            totalAll += count;
+            const el = document.getElementById('count' + method.charAt(0).toUpperCase() + method.slice(1));
+            if (el) el.textContent = count;
+        }
+        document.getElementById('countAll').textContent = totalAll;
+    }
+    updateTabCounts();
+
+    // ── tab switching ──
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', function () {
+            document.querySelectorAll('.tab-btn').forEach(b => {
+                b.classList.remove('active');
+                b.setAttribute('aria-selected', 'false');
+            });
+            this.classList.add('active');
+            this.setAttribute('aria-selected', 'true');
+            currentTab = this.dataset.method;
+            renderCards();
+        });
+    });
+
+    // ── filter change listeners ──
+    [filterGenre, filterMinScore, filterSort, filterCount].forEach(el => {
+        el.addEventListener('change', renderCards);
+        el.addEventListener('input', renderCards);
+    });
+
+    // ── get filtered + sorted recommendations ──
+    function getFilteredRecs() {
+        let recs = [];
+
+        if (currentTab === 'all') {
+            // combine all methods
+            for (const [method, methodRecs] of Object.entries(allRecommendations)) {
+                recs = recs.concat(methodRecs);
+            }
+        } else {
+            recs = [...(allRecommendations[currentTab] || [])];
+        }
+
+        // genre filter
+        const genreFilter = filterGenre.value;
+        if (genreFilter) {
+            recs = recs.filter(r => r.genre_list && r.genre_list.includes(genreFilter));
+        }
+
+        // min score filter
+        const minScore = parseFloat(filterMinScore.value) || 0;
+        if (minScore > 0) {
+            recs = recs.filter(r => r.score >= minScore);
+        }
+
+        // sort
+        const sortBy = filterSort.value;
+        recs.sort((a, b) => {
+            switch (sortBy) {
+                case 'score_desc': return b.score - a.score;
+                case 'score_asc': return a.score - b.score;
+                case 'title_asc': return a.title.localeCompare(b.title);
+                case 'title_desc': return b.title.localeCompare(a.title);
+                case 'year_desc': return (b.year || 0) - (a.year || 0);
+                case 'year_asc': return (a.year || 0) - (b.year || 0);
+                default: return b.score - a.score;
+            }
+        });
+
+        // limit count
+        const countVal = filterCount.value;
+        if (countVal !== 'all') {
+            recs = recs.slice(0, parseInt(countVal));
+        }
+
+        return recs;
+    }
+
+    // ── render recommendation cards ──
+    function renderCards() {
+        const recs = getFilteredRecs();
+        recGrid.innerHTML = '';
+
+        if (recs.length === 0) {
+            emptyState.style.display = 'block';
+            resultsCount.textContent = '0';
+            return;
+        }
+
+        emptyState.style.display = 'none';
+        resultsCount.textContent = recs.length;
+
+        recs.forEach((movie, idx) => {
+            const card = document.createElement('div');
+            card.className = 'rec-card';
+            card.setAttribute('role', 'listitem');
+            card.style.animationDelay = `${Math.min(idx * 0.03, 0.3)}s`;
+
+            const scorePercent = Math.min(movie.score * 100, 100);
+            const genreTags = (movie.genre_list || [])
+                .map(g => `<span class="rec-card-genre-tag">${escapeHtml(g)}</span>`)
+                .join('');
+
+            const explanationId = `explanation-${idx}`;
+
+            card.innerHTML = `
+                <div class="rec-card-header">
+                    <h3 class="rec-card-title">${escapeHtml(movie.title)}</h3>
+                    ${movie.year ? `<span class="rec-card-year">${movie.year}</span>` : ''}
+                </div>
+                <div class="rec-card-genres">${genreTags}</div>
+                <div class="rec-card-footer">
+                    <div class="score-display">
+                        <div class="score-bar-bg">
+                            <div class="score-bar-fill" style="width: ${scorePercent}%"></div>
+                        </div>
+                        <span class="score-value">${movie.score.toFixed(4)}</span>
+                    </div>
+                    <span class="method-badge ${movie.method}">${METHOD_NAMES[movie.method] || movie.method}</span>
+                </div>
+                <button class="explanation-toggle"
+                        aria-expanded="false"
+                        aria-controls="${explanationId}"
+                        onclick="toggleExplanation(this, '${explanationId}')">
+                    💡 Why recommended?
+                </button>
+                <div class="explanation-text" id="${explanationId}" role="region">
+                    ${escapeHtml(movie.explanation)}
+                </div>
+            `;
+
+            recGrid.appendChild(card);
+        });
+    }
+
+    // ── toggle explanation visibility ──
+    function toggleExplanation(btn, id) {
+        const el = document.getElementById(id);
+        const isOpen = el.classList.contains('show');
+        el.classList.toggle('show');
+        btn.setAttribute('aria-expanded', !isOpen);
+    }
+
+    // ── escape HTML to prevent XSS ──
+    function escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text || '';
+        return div.innerHTML;
+    }
+
+    // ── initial render (hybrid tab is default) ──
+    renderCards();
+</script>
 {% endblock %}

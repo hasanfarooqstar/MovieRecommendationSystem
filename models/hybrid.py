@@ -11,7 +11,7 @@ WEIGHTS = {
 }
 
 
-def recommend_hybrid(movie_id, top_n=5):
+def recommend_hybrid(movie_id, top_n=20):
     """Combine results from multiple methods into one ranked list.
     Each method returns scored movies — we merge them and compute
     a weighted average score to get the best of all approaches."""
@@ -22,8 +22,7 @@ def recommend_hybrid(movie_id, top_n=5):
     content_results = recommend_content(movie_id, top_n=15)
 
     # collect scores per movie title from each method
-    # using title as the key since movieId isn't in the result dicts
-    score_map = {}  # title -> {'scores': {method: score}, 'genres': str}
+    score_map = {}  # title -> {'scores': {method: score}, 'genres': str, 'movieId': int}
 
     for method_name, results in [('collaborative', collab_results),
                                   ('genre', genre_results),
@@ -31,7 +30,7 @@ def recommend_hybrid(movie_id, top_n=5):
         for movie in results:
             title = movie['title']
             if title not in score_map:
-                score_map[title] = {'scores': {}, 'genres': movie['genres']}
+                score_map[title] = {'scores': {}, 'genres': movie['genres'], 'movieId': movie.get('movieId', 0)}
             score_map[title]['scores'][method_name] = movie['score']
 
     # compute weighted average for each movie
@@ -50,6 +49,7 @@ def recommend_hybrid(movie_id, top_n=5):
         avg_score = total_score / total_weight if total_weight > 0 else 0
 
         ranked.append({
+            'movieId': info['movieId'],
             'title': title,
             'genres': info['genres'],
             'score': round(avg_score, 4),

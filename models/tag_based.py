@@ -36,7 +36,7 @@ def _build_tag_profiles():
     _movie_ids = tagged_movie_ids
 
 
-def recommend_tag(movie_id, top_n=5):
+def recommend_tag(movie_id, top_n=20):
     """Find movies with similar user-assigned tags."""
 
     if _tfidf_matrix is None or _movie_ids is None:
@@ -72,6 +72,7 @@ def recommend_tag(movie_id, top_n=5):
 
         row = movie_info.iloc[0]
         results.append({
+            'movieId': int(_movie_ids[i]),
             'title': row['title'],
             'genres': row['genres'],
             'score': float(similarities[i]),

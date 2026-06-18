@@ -3,5 +3,6 @@ __pycache__/
 *.pyc
 .env
 .DS_Store
-PROJECT_CONTEXT.md
 README.md
+REPORT.md
+PROJECT_INFO.md
